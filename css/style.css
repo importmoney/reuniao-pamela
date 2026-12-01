@@ -188,10 +188,11 @@ input:focus, select:focus { outline: none; border-color: var(--marrom-2); backgr
 .painel-topo .topo-botao { background: var(--creme-2); color: var(--marrom); }
 .painel .mudo { color: var(--marrom-2); }
 .lista-pessoas { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
-.lista-pessoas li { background: #fff; border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.lista-pessoas .quem { min-width: 0; word-break: break-word; font-size: 0.92rem; }
+.painel h4 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lista-pessoas li { background: #fff; border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+.lista-pessoas .quem { flex: 1 1 90px; min-width: 0; word-break: break-word; font-size: 0.92rem; }
 .lista-pessoas .quem small { display: block; color: var(--taupe); }
-.lista-pessoas .acoes { display: flex; gap: 6px; flex: none; }
+.lista-pessoas .acoes { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
 .painel-rodape { border-top: 1px solid var(--creme-2); margin-top: 14px; padding-top: 14px; }
 
 /* aviso grande no meio da tela: no iPhone o som só liga depois de um toque */

@@ -13,9 +13,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
 <script src="js/config.js?v=1"></script>
-<script type="module" src="js/app.js?v=1"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </head>
 <body>
 
@@ -178,15 +178,16 @@
       <h4>Querem entrar <button id="painel-aceitar-todos" class="botao pequeno" type="button">Aceitar todos</button></h4>
       <ul id="lista-espera" class="lista-pessoas"></ul>
     </div>
-    <h4>Na reunião</h4>
+    <h4>Na reunião <button id="painel-silenciar" class="botao pequeno" type="button" hidden>Silenciar todos</button></h4>
     <ul id="lista-dentro" class="lista-pessoas"></ul>
+    <div id="painel-anfitria" class="painel-rodape" hidden>
+      <label class="check"><input id="chk-livre" type="checkbox"><span>Entrar sem aprovação<br><small class="mudo">Quem abrir o link entra direto, enquanto você estiver na sala. Vale só para esta reunião.</small></span></label>
+      <label class="check"><input id="chk-trancar" type="checkbox"><span>Trancar sala<br><small class="mudo">Ninguém novo consegue entrar nem pedir para entrar.</small></span></label>
+      <button id="painel-copiar" class="botao pequeno" type="button">Copiar link da reunião</button>
+    </div>
     <div class="painel-rodape">
       <button id="painel-relatorio" class="botao pequeno" type="button">Copiar relatório para o suporte</button>
       <p class="pequeno mudo">Use se a imagem ou o som de alguém não aparecer. Cole o relatório numa conversa com a Pâmela.</p>
-    </div>
-    <div id="painel-anfitria" class="painel-rodape" hidden>
-      <label class="check"><input id="chk-trancar" type="checkbox"><span>Trancar sala<br><small class="mudo">Ninguém novo consegue pedir para entrar.</small></span></label>
-      <button id="painel-copiar" class="botao pequeno" type="button">Copiar link da reunião</button>
     </div>
   </aside>
   <footer class="barra">

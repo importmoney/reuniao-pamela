@@ -5,6 +5,6 @@
   window.SALA_CONFIG = {
     api: local ? 'http://localhost:8787' : 'https://pamela-reuniao.pamela-reuniao-sinalizador.workers.dev',
     nomePadraoAnfitria: 'Pâmela',
-    maxPessoas: 6,
+    maxPessoas: 10,
   };
 })();

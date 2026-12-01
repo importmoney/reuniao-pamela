@@ -17,11 +17,16 @@ async function definirLocal(pc) {
   }
 }
 
-function fixarTaxa(remetente, bps) {
+// reduzir: divide a largura e a altura da imagem enviada; quadros: máximo de quadros por segundo
+function fixarTaxa(remetente, bps, reduzir, quadros) {
   try {
     const p = remetente.getParameters();
     if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-    p.encodings[0].maxBitrate = bps;
+    const c = p.encodings[0];
+    c.maxBitrate = bps;
+    if (reduzir) c.scaleResolutionDownBy = reduzir;
+    if (quadros) c.maxFramerate = quadros;
+    else delete c.maxFramerate;
     remetente.setParameters(p).catch(() => {});
   } catch (e) {}
 }
@@ -145,13 +150,15 @@ class Ligacao {
     this.remTela = [];
   }
 
+  // Cada aparelho envia a sua imagem separadamente para cada pessoa: quanto mais gente,
+  // menor e mais leve a imagem, para a internet e o celular aguentarem.
   ajustarTaxa() {
-    const n = this.malha.quantidade();
-    const cam = n <= 1 ? 1500000 : n <= 3 ? 900000 : 500000;
-    const tela = n <= 1 ? 3000000 : n <= 3 ? 2000000 : 1200000;
-    if (this.remetentes.video) fixarTaxa(this.remetentes.video, cam);
+    const n = this.malha.quantidade(); // outras pessoas na chamada
+    const cam = n <= 1 ? [1500000, 1] : n <= 3 ? [900000, 1] : n <= 5 ? [500000, 1] : n <= 7 ? [250000, 2, 20] : [160000, 3, 15];
+    const tela = n <= 1 ? [3000000] : n <= 3 ? [2000000] : n <= 5 ? [1200000] : [600000, 0, 10];
+    if (this.remetentes.video) fixarTaxa(this.remetentes.video, ...cam);
     this.remTela.forEach((s) => {
-      if (s.track && s.track.kind === 'video') fixarTaxa(s, tela);
+      if (s.track && s.track.kind === 'video') fixarTaxa(s, ...tela);
     });
   }
 

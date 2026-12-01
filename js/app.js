@@ -7,7 +7,7 @@ import {
 import { icone } from './icons.js';
 import { api, sessao, urlWs, linkDaSala, mensagemDeErro } from './api.js';
 import { Sinalizacao } from './signaling.js';
-import { Malha } from './mesh.js';
+import { Malha } from './mesh.js?v=3';
 import { Gravador, suporteGravacao } from './recorder.js';
 
 const cfg = window.SALA_CONFIG;
@@ -51,6 +51,8 @@ const S = {
   avisosEspera: new Map(),
   gravando: false,
   trancada: false,
+  entradaLivre: false, // entrar sem a anfitriã aprovar
+  coanfitria: false, // a anfitriã me tornou co-anfitriã(o)
   anfitriaPresente: true,
   gravador: null,
   // interface
@@ -71,6 +73,7 @@ const S = {
 };
 
 const eAnfitria = () => S.papel === 'host';
+const rotuloDoPapel = (papel, coanfitria) => (papel === 'host' ? 'anfitriã' : coanfitria ? 'co-anfitriã(o)' : '');
 
 // Anota o que acontece (só na memória deste aparelho) para o botão "Copiar relatório".
 function registrar(txt) {
@@ -324,10 +327,13 @@ function lerNome() {
 
 function atualizarBotaoEntrar() {
   const host = !!sessao.token();
-  texto($('#lobby-entrar'), host ? 'Entrar como anfitriã' : 'Pedir para entrar');
+  const livre = !host && !!(S.info && S.info.open);
+  texto($('#lobby-entrar'), host ? 'Entrar como anfitriã' : livre ? 'Entrar na reunião' : 'Pedir para entrar');
   texto($('#lobby-explica'), host
     ? 'Você vai receber os pedidos de entrada e decidir quem participa.'
-    : 'A anfitriã vai receber o seu pedido e permitir a sua entrada.');
+    : livre
+      ? 'A entrada está liberada: você entra direto na reunião.'
+      : 'A anfitriã vai receber o seu pedido e permitir a sua entrada.');
   mostrar($('#lobby-anfitria'), !host);
 }
 
@@ -635,6 +641,12 @@ function tratar(m) {
     case 'waiting-list': return aoListaEspera(m.list || []);
     case 'recording': return aoGravacao(m);
     case 'locked': S.trancada = !!m.value; renderPainel(); return;
+    case 'free-entry': S.entradaLivre = !!m.value; renderPainel(); return;
+    case 'cohost': return aoCoanfitria(m);
+    case 'mute': return aoSilenciar(m);
+    case 'mute-all-done':
+      aviso(m.n ? 'Microfones silenciados: ' + m.n + '.' : 'Não havia microfone ligado para silenciar.', { tipo: 'bom', ms: 4000 });
+      return;
     case 'host-present': S.anfitriaPresente = !!m.value; atualizarFaixa(); atualizarEsperaTexto(); return;
     case 'share-result': if (S.shareResolve) { S.shareResolve(m); S.shareResolve = null; } return;
     case 'stop-share': pararCompartilhar(); aviso('A anfitriã encerrou o seu compartilhamento de tela.'); return;
@@ -667,6 +679,8 @@ async function aoBoasVindas(m) {
   S.titulo = m.title || S.titulo;
   S.gravando = !!m.recording;
   S.trancada = !!m.locked;
+  S.entradaLivre = !!m.freeEntry;
+  S.coanfitria = !!m.cohost;
   S.anfitriaPresente = !!m.hostPresent;
   S.pares = new Map((m.peers || []).map((p) => [p.id, p]));
 
@@ -794,6 +808,31 @@ function aoListaEspera(lista) {
 function decidir(acao, id) {
   S.sig.enviar({ t: acao, id });
   aoDesistir(id);
+}
+
+// ---------- co-anfitriã(o) e silenciar todos ----------
+function aoCoanfitria(m) {
+  if (m.id === S.meuId) {
+    S.coanfitria = !!m.value;
+    aviso(S.coanfitria
+      ? 'Você agora é co-anfitriã(o). Em “Pessoas” você pode silenciar todos.'
+      : 'Você deixou de ser co-anfitriã(o).', { ms: 7000 });
+  } else {
+    const p = S.pares.get(m.id);
+    if (p) p.cohost = !!m.value;
+  }
+  renderPainel();
+}
+
+// A anfitriã (ou co-anfitriã) pediu silêncio: desliga o meu microfone. Eu posso ligar de novo.
+function aoSilenciar(m) {
+  if (!S.micLigado) return;
+  S.micLigado = false;
+  aplicarHabilitado();
+  atualizarBotoes();
+  enviarEstado();
+  agendarRender();
+  aviso(m.by + ' desligou o seu microfone. Toque em “Sem som” para falar de novo.', { ms: 8000 });
 }
 
 // ---------- gravação (aviso para todos) ----------
@@ -1143,6 +1182,8 @@ function limparChamada(mantemMidia) {
   S.tiles.forEach((t) => t.el.remove());
   S.tiles.clear();
   S.pares = new Map();
+  S.entradaLivre = false;
+  S.coanfitria = false;
   S.espera.clear();
   S.avisosEspera.forEach((f) => f());
   S.avisosEspera.clear();
@@ -1461,21 +1502,27 @@ function renderPainel() {
     }
     ld.appendChild(li);
   };
-  linha(S.nome + ' (você)', host ? 'anfitriã' : '');
+  linha(S.nome + ' (você)', rotuloDoPapel(S.papel, S.coanfitria));
   S.pares.forEach((p) => {
     const acoes = [];
     if (host && p.role !== 'host') {
+      acoes.push(botaoPequeno(p.cohost ? 'Tirar co-anfitriã(o)' : 'Tornar co-anfitriã(o)', () => S.sig.enviar({ t: 'cohost', id: p.id, value: !p.cohost })));
       if (p.screenStreamId) acoes.push(botaoPequeno('Parar tela', () => S.sig.enviar({ t: 'stop-share', id: p.id })));
       acoes.push(botaoPequeno('Remover', async () => {
-        const ok = await janela('Remover ' + p.name + '?', ['Ela(e) sairá da reunião e não poderá voltar nos próximos minutos.'], [
+        const corpo = S.entradaLivre
+          ? ['Ela(e) sairá da reunião.', 'Como a entrada está liberada, tranque a sala para impedir que volte abrindo o link de novo.']
+          : ['Ela(e) sairá da reunião e não poderá voltar nos próximos minutos.'];
+        const ok = await janela('Remover ' + p.name + '?', corpo, [
           { rotulo: 'Cancelar', valor: false },
           { rotulo: 'Remover', valor: true, perigo: true },
         ]);
         if (ok) S.sig.enviar({ t: 'remove', id: p.id });
       }));
     }
-    linha(p.name, p.role === 'host' ? 'anfitriã' : '', acoes);
+    linha(p.name, rotuloDoPapel(p.role, p.cohost), acoes);
   });
+  mostrar($('#painel-silenciar'), (host || S.coanfitria) && S.pares.size > 0);
+  $('#chk-livre').checked = S.entradaLivre;
   $('#chk-trancar').checked = S.trancada;
 }
 
@@ -1503,6 +1550,12 @@ function ligarChamada() {
     Array.from(S.espera.keys()).forEach(aoDesistir);
   });
   ao('#chk-trancar', 'change', () => S.sig.enviar({ t: 'lock', value: $('#chk-trancar').checked }));
+  ao('#chk-livre', 'change', () => {
+    S.entradaLivre = $('#chk-livre').checked;
+    S.sig.enviar({ t: 'free-entry', value: S.entradaLivre });
+    aviso(S.entradaLivre ? 'Entrada liberada: quem abrir o link entra direto.' : 'Pronto: você volta a aprovar quem entra.', { tipo: 'bom', ms: 5000 });
+  });
+  ao('#painel-silenciar', 'click', () => S.sig.enviar({ t: 'mute-all' }));
   const copiarConvite = async () => {
     aviso((await copiar(linkDaSala(S.salaId))) ? 'Link da reunião copiado.' : 'Não consegui copiar.', { tipo: 'bom' });
   };
