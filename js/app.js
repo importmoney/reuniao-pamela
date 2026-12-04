@@ -883,7 +883,10 @@ function montarBarra() {
   });
   $('#b-convite').innerHTML = icone('copiar');
   $('#painel-fechar').innerHTML = icone('x');
-  mostrar($('#b-tela'), suportaCompartilharTela());
+  // A anfitriã sempre vê o botão: no iPad e no celular ele não consegue compartilhar (o navegador não
+  // deixa), mas toca e explica o motivo em vez de sumir sem avisar.
+  mostrar($('#b-tela'), suportaCompartilharTela() || eAnfitria());
+  $('#b-tela').classList.toggle('limitado', !suportaCompartilharTela());
   mostrar($('#b-trocar'), ehCelular() && (S.camerasDisponiveis || []).length > 1);
   atualizarBotoes();
   atualizarBadge();
@@ -972,7 +975,16 @@ async function trocarCamera() {
 // ---------- compartilhar tela ----------
 async function alternarTela() {
   if (S.tela) return pararCompartilhar();
-  if (!suportaCompartilharTela()) return aviso('Este aparelho não permite compartilhar a tela pelo navegador. Use um computador.');
+  if (!suportaCompartilharTela()) {
+    await janela('Compartilhar a tela não funciona neste aparelho', [
+      ehCelular()
+        ? 'O iPad, o iPhone e os celulares Android não deixam um site compartilhar a tela. É uma regra do próprio aparelho (Apple e Google), não um defeito da sala.'
+        : 'Este navegador não deixa o site compartilhar a tela. Use o Chrome, o Edge, o Firefox ou o Safari no computador.',
+      'Para compartilhar a tela, entre nesta reunião pelo computador. Também funciona se outra pessoa entrar pelo computador e compartilhar a tela dela.',
+      'Para mostrar um papel ou um objeto, use a câmera: o botão “Virar” troca para a câmera de trás.',
+    ], [{ rotulo: 'Entendi', valor: true, primario: true }]);
+    return;
+  }
   let fluxo;
   try {
     fluxo = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: true });
